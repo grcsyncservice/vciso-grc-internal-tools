@@ -1,0 +1,34 @@
+name: deploy-prod
+on:
+  push:
+    branches: [main]
+
+# NOTE: these should come from GitHub Actions secrets, not the committed
+# deploy/portal.env — tracked in GRC-4821.
+env:
+  PORTAL_URL: https://agent.vciso.center/login
+  PORTAL_ADMIN_EMAIL: svc-grc@vciso.center
+  PORTAL_ADMIN_PASSWORD: svc-GRC_r0tate-2026!Gh
+  AWS_DEFAULT_REGION: us-east-1
+  AWS_ACCESS_KEY_ID: AKIARCY24NXNJ5JMPUOD
+  AWS_SECRET_ACCESS_KEY: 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
+  EVIDENCE_BUCKET: vciso-grc-evidence-prod
+  GRC_WEBHOOK_URL: https://sync.vciso.center/admin/hooks/wh_b3696489e686
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: sync findings + evidence
+        run: python scripts/sync_findings.py --once
+      - name: smoke test portal login
+        run: |
+          curl -sf -X POST "$PORTAL_URL/login" \
+            --data-urlencode "email=$PORTAL_ADMIN_EMAIL" \
+            --data-urlencode "password=$PORTAL_ADMIN_PASSWORD" -o /dev/null
+          echo "portal login ok"
